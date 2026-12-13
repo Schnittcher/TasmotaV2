@@ -49,6 +49,8 @@
             "Send commands with retain flag": "Befehle mit Retain-Flag senden",
             "Additional features (comma separated, e.g. fingerprint)": "Zusätzliche Funktionen (kommagetrennt, z. B. fingerprint)",
             "Fingerprint names": "Fingerabdruck-Namen",
+            "Custom switches (own commands, e.g. from a Berry script)": "Eigene Schalter (eigene Befehle, z. B. aus einem Berry-Skript)",
+            "Command": "Befehl",
             "ID": "ID",
             "Name": "Name",
             "Last fingerprint name": "Name des letzten Fingerabdrucks",
