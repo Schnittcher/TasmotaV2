@@ -36,6 +36,35 @@
             "caption": "Send commands with retain flag"
         },
         {
+            "type": "List",
+            "name": "CustomSwitches",
+            "caption": "Custom switches (own commands, e.g. from a Berry script)",
+            "rowCount": 4,
+            "add": true,
+            "delete": true,
+            "columns": [
+                {
+                    "caption": "Command",
+                    "name": "Key",
+                    "width": "250px",
+                    "add": "",
+                    "edit": {
+                        "type": "ValidationTextBox",
+                        "validate": "^[A-Za-z][A-Za-z0-9_]{0,39}$"
+                    }
+                },
+                {
+                    "caption": "Name",
+                    "name": "Name",
+                    "width": "auto",
+                    "add": "",
+                    "edit": {
+                        "type": "ValidationTextBox"
+                    }
+                }
+            ]
+        },
+        {
             "type": "Label",
             "name": "DiscoveryInfo",
             "caption": "Discovery"

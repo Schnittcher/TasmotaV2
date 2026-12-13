@@ -31,9 +31,13 @@ final class TasmotaV2MessageParser
     /** @var Closure(string):string */
     private Closure $translate;
 
+    /** @var array<string,array{key:string,name:string}> Eigene Schalter, nach Schlüssel in Kleinschreibung */
+    private array $customSwitchMap = [];
+
     /**
-     * @param array<string,mixed> $units         Inhalt von data/sensor_units.json
+     * @param array<string,mixed> $units          Inhalt von data/sensor_units.json
      * @param array<int,string>   $excludeSensors Sensornamen, die nicht angelegt werden
+     * @param array<int,mixed>    $customSwitches Eigene Schalter (Zeilen mit Key und Name), zum Beispiel aus einem Berry-Skript
      */
     public function __construct(
         private TasmotaV2DiscoveryModel $model,
@@ -44,10 +48,40 @@ final class TasmotaV2MessageParser
         private array $excludeSensors = [],
         private ?TasmotaV2FeatureCatalog $catalog = null,
         private array $features = [],
-        private array $idNames = []
+        private array $idNames = [],
+        array $customSwitches = []
     ) {
         $this->translate = $translate ?? static fn (string $text): string => $text;
         $this->excludeSensors = array_map('strtolower', $excludeSensors);
+        foreach (self::customSwitches($customSwitches) as $key => $name) {
+            $this->customSwitchMap[strtolower($key)] = ['key' => $key, 'name' => $name];
+        }
+    }
+
+    /**
+     * Gültige Zeilen der Liste "Eigene Schalter" als Schlüssel => Name. Der Schlüssel ist zugleich der
+     * Tasmota-Befehl und muss deshalb ein Befehlsname sein (Buchstaben, Ziffern, Unterstrich).
+     *
+     * @param array<int,mixed> $rows
+     * @return array<string,string>
+     */
+    public static function customSwitches(array $rows): array
+    {
+        $switches = [];
+        foreach ($rows as $row) {
+            $key = is_array($row) ? trim((string) ($row['Key'] ?? '')) : '';
+            if (preg_match('/^[A-Za-z][A-Za-z0-9_]{0,39}$/', $key) !== 1 || preg_match('/^POWER\d*$/i', $key) === 1) {
+                continue;
+            }
+            $name = trim((string) ($row['Name'] ?? ''));
+            $switches[$key] = $name !== '' ? $name : $key;
+        }
+        return $switches;
+    }
+
+    public static function customSwitchIdent(string $key): string
+    {
+        return 'Custom_' . $key;
     }
 
     /**
@@ -88,6 +122,9 @@ final class TasmotaV2MessageParser
         }
         foreach (array_keys($this->model->switches()) as $n) {
             $records[] = $this->switchState($n, null);
+        }
+        foreach ($this->customSwitchMap as $custom) {
+            $records[] = $this->customSwitch($custom['key'], $custom['name'], null);
         }
         if ($this->systemVariables && $this->model->moduleName() !== '') {
             // Name des Moduls oder Templates aus der Discovery
@@ -250,6 +287,15 @@ final class TasmotaV2MessageParser
 
         foreach ($data as $key => $value) {
             $key = (string) $key;
+            // Eigene Schalter: Schlüssel aus der Liste der Instanz, auf oberster Ebene mit ON/OFF
+            $custom = $this->customSwitchMap[strtolower($key)] ?? null;
+            if ($custom !== null && !is_array($value)) {
+                $state = $this->powerValue((string) $value);
+                if ($state !== null) {
+                    $records[] = $this->customSwitch($custom['key'], $custom['name'], $state);
+                }
+                continue;
+            }
             if (isset($meta[$key]) || ($this->catalog !== null && $this->catalog->handlesKey($this->features, $key))) {
                 continue;
             }
@@ -542,6 +588,11 @@ final class TasmotaV2MessageParser
     private function power(int $n, ?bool $value): array
     {
         return $this->record('Power' . $n, sprintf(($this->translate)('Power %d'), $n), self::TYPE_BOOLEAN, $value, TasmotaV2Presentation::toggle(), true);
+    }
+
+    private function customSwitch(string $key, string $name, ?bool $value): array
+    {
+        return $this->record(self::customSwitchIdent($key), $name, self::TYPE_BOOLEAN, $value, TasmotaV2Presentation::toggle(), true);
     }
 
     private function light(string $field, int|bool|null $value): array

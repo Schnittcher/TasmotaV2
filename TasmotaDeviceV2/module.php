@@ -30,6 +30,8 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         $this->RegisterPropertyBoolean('SystemVariables', false);
         $this->RegisterPropertyBoolean('RetainCommands', false);
         $this->RegisterPropertyString('ExtraFeatures', '');
+        // Eigene Schalter: Tasmota-Befehle ohne Relais, zum Beispiel aus einem Berry-Skript (Liste mit Key und Name)
+        $this->RegisterPropertyString('CustomSwitches', '[]');
         // Namenslisten der Funktionen des Funktionskatalogs (Liste mit Id und Name)
         foreach ($this->catalog()->nameLists() as $list) {
             $this->RegisterPropertyString($list['property'], '[]');
@@ -184,6 +186,12 @@ class TasmotaDeviceV2 extends IPSModuleStrict
 
     public function RequestAction(string $Ident, mixed $Value): void
     {
+        foreach (array_keys(TasmotaV2MessageParser::customSwitches($this->customSwitchRows())) as $key) {
+            if ($Ident === TasmotaV2MessageParser::customSwitchIdent($key)) {
+                $this->SendCommand($key, (bool) $Value ? 'ON' : 'OFF');
+                return;
+            }
+        }
         $dimmer = null;
         if (@$this->GetIDForIdent('Dimmer') !== false) {
             $dimmer = $this->GetValue('Dimmer');
@@ -479,8 +487,18 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             array_values($exclude),
             $this->catalog(),
             $this->activeFeatures(),
-            $this->idNames()
+            $this->idNames(),
+            $this->customSwitchRows()
         );
+    }
+
+    /**
+     * @return array<int,mixed>
+     */
+    private function customSwitchRows(): array
+    {
+        $rows = json_decode($this->ReadPropertyString('CustomSwitches'), true);
+        return is_array($rows) ? array_values($rows) : [];
     }
 
     private function applyReceiveFilter(): void
@@ -610,6 +628,7 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         return match (true) {
             $ident === 'Online'                                                  => 0,
             str_starts_with($ident, 'Power')                                     => 10,
+            str_starts_with($ident, 'Custom_')                                   => 15,
             in_array($ident, $light, true), str_starts_with($ident, 'Channel')   => 20,
             str_starts_with($ident, 'Shutter')                                   => 30,
             str_starts_with($ident, 'Button'), str_starts_with($ident, 'Switch') => 40,

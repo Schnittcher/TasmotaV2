@@ -15,6 +15,7 @@ Voraussetzung am Gerät: MQTT ist eingerichtet und die Discovery ist aktiv (`Set
     - [2.5 Energie und Sensoren](#25-energie-und-sensoren)
     - [2.6 Systemvariablen](#26-systemvariablen)
     - [2.7 Spezialfunktionen (Funktionskatalog)](#27-spezialfunktionen-funktionskatalog)
+    - [2.8 Eigene Schalter (zum Beispiel per Berry)](#28-eigene-schalter-zum-beispiel-per-berry)
   - [3. Funktionen](#3-funktionen)
   - [4. Spenden](#4-spenden)
   - [5. Lizenz](#5-lizenz)
@@ -30,6 +31,7 @@ Sensorvariablen automatisch anlegen | Legt für jeden Wert in der Telemetrie (`S
 Sensoren ignorieren | Kommagetrennte Sensornamen, die keine Variablen bekommen, zum Beispiel `ANALOG`.
 Systemvariablen | Zusätzlich Laufzeit, freier Speicher, WLAN-Details und Version. Standard: aus.
 Befehle mit Retain-Flag senden | Setzt beim Senden das Retain-Flag. Achtung: Ein retained Schaltbefehl am Broker überschreibt `PowerOnState` des Geräts. Standard: aus.
+Eigene Schalter | Liste mit Befehl und Name für Schalter ohne Relais, zum Beispiel einen GPIO, den ein Berry-Skript schaltet. Siehe [2.8](#28-eigene-schalter-zum-beispiel-per-berry). Standard: leer.
 Fingerabdruck-Namen | Liste mit ID (1 bis 128) und Name. Die Variable `FingerprintName` zeigt den Namen des zuletzt erkannten Fingers, bei unbenannten IDs "Unbekannt (ID n)". Namen lassen sich jederzeit ergänzen, die Variable folgt nach dem Speichern. Die Liste erscheint nur, wenn die Instanz den Fingerabdrucksensor erkannt hat oder er unter "Zusätzliche Funktionen" steht. Die Zeile "Discovery" zeigt, ob die Discovery-Nachricht des Geräts angekommen ist (mit Modell und Firmware), und die Zeile "Erkannte Funktionen", was die Instanz am Gerät gefunden hat.
 Zusätzliche Funktionen | Kommagetrennte Kennungen aus dem Funktionskatalog (zum Beispiel `fingerprint`), die zusätzlich zu den erkannten angelegt werden. Nur nötig, wenn die Erkennung über die GPIO-Belegung nicht greift.
 
@@ -173,6 +175,53 @@ Gespeicherte Fingerabdrücke | `FingerprintCount` | Ganzzahl | Anzahl im Sensor,
 Fingerabdruck-Status | `FingerprintStatus` | Text | Antwort auf `FpEnroll` und `FpDelete`; `NOMATCH`, wenn ein Finger nicht erkannt wurde.
 Fingerabdruck anlernen (ID) | `FingerprintEnroll` | Ganzzahl | Steuerbar: sendet `FpEnroll <ID>`, erlaubt sind 0 (Anlernen abbrechen) bis 128.
 Fingerabdruck löschen (ID) | `FingerprintDelete` | Ganzzahl | Steuerbar: sendet `FpDelete <ID>`, erlaubt sind 1 bis 128 (`FpDelete 0` würde alle Abdrücke löschen und wird nicht gesendet).
+
+### 2.8 Eigene Schalter (zum Beispiel per Berry)
+
+Für Ausgänge, die in Tasmota kein Relais sind, zum Beispiel ein GPIO, den ein Berry-Skript schaltet. Jede Zeile der Liste "Eigene Schalter" in der Konfiguration legt eine schaltbare Variable an. Ohne Einträge ändert sich am Verhalten der Instanz nichts.
+
+Spalte | Beschreibung
+------------ | ----------------
+Befehl | Name des Tasmota-Befehls, zum Beispiel `Luefter`. Erlaubt sind Buchstaben, Ziffern und Unterstrich, am Anfang ein Buchstabe, höchstens 40 Zeichen. `POWER` und `POWER<n>` sind nicht erlaubt, dafür gibt es die Relais.
+Name | Name der Variable. Leer bedeutet: wie der Befehl.
+
+Variable | Ident | Typ | Beschreibung
+------------ | ------------ | ------------ | ----------------
+Name aus der Liste | `Custom_<Befehl>` | Ja/Nein | Steuerbar: sendet `cmnd/<Topic>/<Befehl>` mit `ON` oder `OFF`.
+
+Den Zustand liest die Instanz aus jeder Nachricht, die den Befehl als Schlüssel auf oberster Ebene mit `ON` oder `OFF` enthält (auch `1`/`0`): aus `RESULT` und `STATE`, aus der Telemetrie `SENSOR` und aus den Antworten auf `Status 0` und `Status 10`. Groß- und Kleinschreibung des Schlüssels spielen keine Rolle. Wird eine Zeile gelöscht, bleibt die Variable bestehen und kann von Hand gelöscht werden.
+
+Am Gerät muss es den Befehl geben. In Berry legt `tasmota.add_cmd()` ihn an, `tasmota.resp_cmnd()` antwortet mit dem Zustand (`stat/<Topic>/RESULT = {"Luefter":"ON"}`), und ein Treiber mit `json_append()` hängt den Zustand an die Telemetrie an, damit die Variable auch nach einem Neustart und bei "Zustand abfragen" stimmt. Den GPIO in Tasmota auf "None" lassen, damit Tasmota ihn nicht selbst benutzt. Beispiel (GPIO-Nummer und Befehl anpassen):
+
+```berry
+import string
+var LUEFTER_PIN = 15
+var luefter = false
+gpio.pin_mode(LUEFTER_PIN, gpio.OUTPUT)
+
+def luefter_text() return luefter ? "ON" : "OFF" end
+
+def cmd_luefter(cmd, idx, payload)
+  var p = string.toupper(payload)
+  if p == "ON" || p == "1" luefter = true
+  elif p == "OFF" || p == "0" luefter = false
+  elif p == "TOGGLE" || p == "2" luefter = !luefter
+  elif p != "" tasmota.resp_cmnd_error() return
+  end
+  gpio.digital_write(LUEFTER_PIN, luefter ? 1 : 0)
+  tasmota.resp_cmnd('{"Luefter":"' + luefter_text() + '"}')
+end
+tasmota.add_cmd('Luefter', cmd_luefter)
+
+class LuefterDriver
+  def json_append()
+    tasmota.response_append(',"Luefter":"' + luefter_text() + '"')
+  end
+end
+tasmota.add_driver(LuefterDriver())
+```
+
+Danach in der Instanz eine Zeile mit Befehl `Luefter` anlegen. In der Tasmota-Konsole lässt sich der Befehl mit `Luefter ON` testen.
 
 ## 3. Funktionen
 

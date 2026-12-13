@@ -318,6 +318,46 @@ final class MessageParserTest extends TestCase
         }
     }
 
+    public function testCustomSwitchesFromList(): void
+    {
+        $rows = [['Key' => 'Luefter', 'Name' => 'Lüfter Keller'], ['Key' => 'Pumpe', 'Name' => ''], ['Key' => 'POWER3', 'Name' => 'x'], ['Key' => 'bad key', 'Name' => 'x'], ['Key' => '']];
+        $this->assertSame(['Luefter' => 'Lüfter Keller', 'Pumpe' => 'Pumpe'], TasmotaV2MessageParser::customSwitches($rows));
+
+        $parser = $this->customParser($rows);
+        // Ankündigung mit Name aus der Liste, steuerbar
+        $record = $this->record($parser->skeleton(), 'Custom_Luefter');
+        $this->assertSame('Lüfter Keller', $record['caption']);
+        $this->assertSame(TasmotaV2MessageParser::TYPE_BOOLEAN, $record['type']);
+        $this->assertTrue($record['action']);
+        $this->assertNull($record['value']);
+        $this->assertSame('Pumpe', $this->record($parser->skeleton(), 'Custom_Pumpe')['caption']);
+
+        // Antwort auf den Befehl (stat/RESULT), Schreibweise egal
+        $this->assertTrue($this->values($parser->parse('stat', 'RESULT', '{"Luefter":"ON"}'))['Custom_Luefter']);
+        $this->assertFalse($this->values($parser->parse('stat', 'RESULT', '{"LUEFTER":"OFF"}'))['Custom_Luefter']);
+        // Telemetrie und Status 10 über json_append, auch neben Sensoren
+        $values = $this->values($parser->parse('tele', 'SENSOR', '{"Time":"x","Luefter":"ON","BME280":{"Temperature":21}}'));
+        $this->assertTrue($values['Custom_Luefter']);
+        $this->assertArrayHasKey('Sensor_BME280_Temperature', $values);
+        $this->assertTrue($this->values($parser->parse('stat', 'STATUS10', '{"StatusSNS":{"Time":"x","Pumpe":"1"}}'))['Custom_Pumpe']);
+        // Unbekannter Zustand und Fehlermeldung des Skripts ändern nichts
+        $this->assertArrayNotHasKey('Custom_Luefter', $this->values($parser->parse('stat', 'RESULT', '{"Luefter":"Error"}')));
+    }
+
+    public function testWithoutCustomSwitchesNothingChanges(): void
+    {
+        $this->assertSame([], $this->values($this->parser()->parse('stat', 'RESULT', '{"Luefter":"ON"}')));
+        $idents = array_column($this->parser()->skeleton(), 'ident');
+        $this->assertEmpty(array_filter($idents, static fn (string $ident): bool => str_starts_with($ident, 'Custom_')));
+    }
+
+    private function customParser(array $rows): TasmotaV2MessageParser
+    {
+        $units = json_decode((string) file_get_contents(__DIR__ . '/../libs/data/sensor_units.json'), true);
+        $model = TasmotaV2DiscoveryModel::fromJson(json_encode(self::DISCOVERY));
+        return new TasmotaV2MessageParser($model, $units, null, false, true, [], null, [], [], $rows);
+    }
+
     private function parser(array $override = [], bool $system = false, bool $auto = true, array $exclude = []): TasmotaV2MessageParser
     {
         $units = json_decode((string) file_get_contents(__DIR__ . '/../libs/data/sensor_units.json'), true);

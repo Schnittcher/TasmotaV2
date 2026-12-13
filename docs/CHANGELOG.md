@@ -1,5 +1,10 @@
 # Changelog
 
+## 13.12.2026 - Version 1.0.3
+
+### Neu
+- Eigene Schalter: In der Geräteinstanz lassen sich Schalter für eigene Tasmota-Befehle anlegen, zum Beispiel für einen GPIO, den ein Berry-Skript schaltet. Die Variable ist steuerbar und folgt den Rückmeldungen des Geräts. Ein Beispielskript steht in der Dokumentation.
+
 ## 13.12.2026 - Version 1.0.2
 
 ### Fixes
