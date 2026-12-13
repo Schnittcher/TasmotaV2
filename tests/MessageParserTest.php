@@ -196,6 +196,42 @@ final class MessageParserTest extends TestCase
         $this->assertArrayNotHasKey('System_GroupTopic', $this->values($this->parser()->parse('stat', 'STATUS0', $payload)));
     }
 
+    public function testHostnameAndIpFromWifiInfo(): void
+    {
+        $values = $this->values($this->parser([], true)->parse('tele', 'INFO2', '{"Info2":{"WebServerMode":"Admin","Hostname":"tas-test","IPAddress":"192.0.2.10"}}'));
+        $this->assertSame('tas-test', $values['System_Hostname']);
+        $this->assertSame('192.0.2.10', $values['System_IPAddress']);
+    }
+
+    public function testHostnameAndIpFromEthernet(): void
+    {
+        $parser = $this->parser([], true);
+        // INFO2 eines Geräts nur mit Ethernet: die Werte stehen im Unterobjekt
+        $values = $this->values($parser->parse('tele', 'INFO2', '{"Info2":{"WebServerMode":"Admin","Ethernet":{"Hostname":"tas-test-eth","IPAddress":"192.0.2.20"}}}'));
+        $this->assertSame('tas-test-eth', $values['System_Hostname']);
+        $this->assertSame('192.0.2.20', $values['System_IPAddress']);
+
+        // StatusNET mit WLAN ohne Verbindung und Ethernet
+        $values = $this->values($parser->parse('stat', 'STATUS5', '{"StatusNET":{"Hostname":"tas-test","IPAddress":"0.0.0.0","Ethernet":{"Hostname":"tas-test-eth","IPAddress":"192.0.2.20"}}}'));
+        $this->assertSame('tas-test-eth', $values['System_Hostname']);
+        $this->assertSame('192.0.2.20', $values['System_IPAddress']);
+
+        // STATE und StatusSTS tragen bei Ethernet Hostname und IP auf oberster Ebene
+        $values = $this->values($parser->parse('stat', 'STATUS11', '{"StatusSTS":{"Uptime":"0T00:00:08","POWER1":"OFF","Hostname":"tas-test-eth","IPAddress":"192.0.2.20"}}'));
+        $this->assertSame('tas-test-eth', $values['System_Hostname']);
+        $this->assertSame('192.0.2.20', $values['System_IPAddress']);
+        $values = $this->values($parser->parse('tele', 'STATE', '{"Uptime":"0T00:00:08","Hostname":"tas-test-eth","IPAddress":"192.0.2.20"}'));
+        $this->assertSame('192.0.2.20', $values['System_IPAddress']);
+    }
+
+    public function testInvalidIpIsNotWritten(): void
+    {
+        $values = $this->values($this->parser([], true)->parse('stat', 'STATUS5', '{"StatusNET":{"Hostname":"tas-test","IPAddress":"0.0.0.0"}}'));
+        $this->assertSame('tas-test', $values['System_Hostname']);
+        $this->assertArrayNotHasKey('System_IPAddress', $values);
+        $this->assertArrayNotHasKey('System_IPAddress', $this->values($this->parser()->parse('tele', 'INFO2', '{"Info2":{"Ethernet":{"Hostname":"x","IPAddress":"192.0.2.20"}}}')), 'nur mit Systemvariablen');
+    }
+
     public function testListValuesOfASensorGetNumberedCaptions(): void
     {
         $records = $this->parser()->parse('tele', 'SENSOR', '{"LD2410":{"Distance":[125.0,0.0,5.5],"Energy":[0,100]},"BME280":{"Temperature":21}}');
