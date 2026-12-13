@@ -174,12 +174,8 @@ final class TasmotaV2MessageParser
                     }
                     break;
                 case 'StatusNET':
-                    if ($this->systemVariables) {
-                        foreach (['Hostname' => 'Hostname', 'IPAddress' => 'IP address'] as $field => $caption) {
-                            if (isset($value[$field]) && is_string($value[$field])) {
-                                $records[] = $this->system($field, $caption, self::TYPE_STRING, $value[$field]);
-                            }
-                        }
+                    if ($this->systemVariables && is_array($value)) {
+                        $records = array_merge($records, $this->network($value));
                     }
                     break;
             }
@@ -207,13 +203,36 @@ final class TasmotaV2MessageParser
         }
         $info2 = $data['Info2'] ?? [];
         if (is_array($info2)) {
-            foreach (['Hostname' => 'Hostname', 'IPAddress' => 'IP address'] as $field => $caption) {
-                if (isset($info2[$field]) && is_string($info2[$field])) {
-                    $records[] = $this->system($field, $caption, self::TYPE_STRING, $info2[$field]);
-                }
+            $records = array_merge($records, $this->network($info2));
+        }
+        return $records;
+    }
+
+    /**
+     * Hostname und IP-Adresse aus INFO2 oder StatusNET. Bei Ethernet stehen sie im Unterobjekt "Ethernet",
+     * die Felder der obersten Ebene gehören zum WLAN (ohne WLAN-Verbindung 0.0.0.0). Ethernet hat Vorrang,
+     * wenn es eine gültige Adresse hat.
+     *
+     * @param array<string,mixed> $block
+     * @return array<int,array<string,mixed>>
+     */
+    private function network(array $block): array
+    {
+        $ethernet = $block['Ethernet'] ?? null;
+        $source = is_array($ethernet) && $this->validIp($ethernet['IPAddress'] ?? null) ? $ethernet : $block;
+        $records = [];
+        foreach (['Hostname', 'IPAddress'] as $field) {
+            $record = $this->systemValue($field, $source[$field] ?? null);
+            if ($record !== null) {
+                $records[] = $record;
             }
         }
         return $records;
+    }
+
+    private function validIp(mixed $value): bool
+    {
+        return is_string($value) && $value !== '' && $value !== '0.0.0.0';
     }
 
     /**
@@ -491,6 +510,11 @@ final class TasmotaV2MessageParser
                 return is_string($value) ? $this->system('SleepMode', 'Sleep mode', self::TYPE_STRING, $value) : null;
             case 'MqttCount':
                 return is_numeric($value) ? $this->system('MqttCount', 'MQTT connections', self::TYPE_INTEGER, (int) $value) : null;
+            case 'Hostname':
+                // In STATE und StatusSTS nur bei aktivem Ethernet, dann gehört der Wert zum Ethernet
+                return is_string($value) && $value !== '' ? $this->system('Hostname', 'Hostname', self::TYPE_STRING, $value) : null;
+            case 'IPAddress':
+                return $this->validIp($value) ? $this->system('IPAddress', 'IP address', self::TYPE_STRING, $value) : null;
         }
         return null;
     }

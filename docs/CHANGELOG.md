@@ -1,5 +1,11 @@
 # Changelog
 
+## 13.12.2026 - Version 1.0.2
+
+### Fixes
+- Geräte mit Ethernet zeigen Hostname und IP-Adresse der Ethernet-Verbindung. Bisher blieben die Variablen leer.
+- Der Konfigurator zeigt bei Geräten ohne WLAN-Verbindung keine IP-Adresse 0.0.0.0 mehr.
+
 ## 25.10.2026 - Version 1.0.1
 
 ### Neu

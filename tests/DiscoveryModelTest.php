@@ -55,6 +55,12 @@ final class DiscoveryModelTest extends TestCase
         $this->assertSame('AABBCC112233', $copy->mac());
         $this->assertSame('test', $copy->topic());
     }
+
+    public function testIpWithoutWifiIsEmpty(): void
+    {
+        $this->assertSame('192.0.2.10', $this->model()->ip());
+        $this->assertSame('', $this->model(['ip' => '0.0.0.0'])->ip(), 'Gerät nur mit Ethernet');
+    }
     private function model(array $override = []): TasmotaV2DiscoveryModel
     {
         $config = array_merge([

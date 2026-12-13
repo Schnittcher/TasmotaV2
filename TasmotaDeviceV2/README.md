@@ -101,7 +101,7 @@ Variable | Ident | Typ | Beschreibung
 ------------ | ------------ | ------------ | ----------------
 Laufzeit | `System_Uptime`, `System_UptimeSec` | Text, Ganzzahl | Laufzeit des Geräts.
 Freier Speicher, Auslastung, Versorgungsspannung | `System_Heap`, `System_LoadAvg`, `System_Vcc` | Zahl | Zustand des Geräts.
-Version, Hostname, IP-Adresse | `System_Version`, `System_Hostname`, `System_IPAddress` | Text | Geräteinformationen.
+Version, Hostname, IP-Adresse | `System_Version`, `System_Hostname`, `System_IPAddress` | Text | Geräteinformationen. Bei Ethernet zeigen Hostname und IP-Adresse die Werte der Ethernet-Verbindung.
 Modul | `System_Module` | Text | Name des Moduls oder Templates (zum Beispiel "Sonoff Basic"), aus der Discovery.
 Group-Topic | `System_GroupTopic` | Text | Gruppen-Topic des Geräts, aus der Antwort auf `Status 0`.
 WLAN | `System_WifiSSId`, `System_WifiBSSId`, `System_WifiMode`, `System_WifiChannel` | Text, Ganzzahl | Verbindungsdaten.

@@ -66,7 +66,9 @@ final class TasmotaV2DiscoveryModel
 
     public function ip(): string
     {
-        return (string) ($this->config['ip'] ?? '');
+        // Die Discovery meldet die WLAN-Adresse, bei Geräten nur mit Ethernet ist das 0.0.0.0
+        $ip = (string) ($this->config['ip'] ?? '');
+        return $ip === '0.0.0.0' ? '' : $ip;
     }
 
     public function hostname(): string

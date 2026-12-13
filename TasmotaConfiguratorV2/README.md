@@ -18,6 +18,8 @@ Group-Topic | Group-Topic, an das "Geräte suchen" den Befehl `Discover` sendet,
 
 Die Liste füllt sich, sobald Geräte ihre Discovery-Nachricht senden. Das tun sie beim Start, beim Verbinden mit dem Broker und nach dem Befehl `Discover`. Mit "Geräte suchen" fordert der Konfigurator alle Geräte der Gruppe dazu auf. Geräte mit eigenem Group-Topic lassen sich in der Geräteinstanz über "Discovery anfordern" anstoßen.
 
+Die IP-Adresse in der Liste stammt aus der Discovery-Nachricht. Diese enthält nur die WLAN-Adresse, bei Geräten ohne WLAN-Verbindung (nur Ethernet) bleibt die Spalte leer. Die Ethernet-Adresse zeigt die Geräteinstanz mit der Option "Systemvariablen".
+
 ## 2. Funktionen
 
 `boolean TASV2C_Search(integer $InstanzID);`
