@@ -96,6 +96,16 @@ Variable | Ident | Typ | Beschreibung
 Energiewerte | `Energy_<Wert>` | Kommazahl | Leistung, Strom, Spannung, Zähler und weitere Werte aus `ENERGY`. Mehrphasige Geräte liefern `Energy_<Wert>_1`, `_2` und so weiter.
 Sensorwerte | `Sensor_<Sensor>_<Wert>` (die Variablen entstehen schon aus der Discovery-Nachricht `sensors`, ihre Werte erst aus der Telemetrie) | Kommazahl, Text | Jeder Wert aus der Telemetrie, zum Beispiel `Sensor_BME280_Temperature`. Einheit und Nachkommastellen kommen aus einer Tabelle, unbekannte Werte erscheinen ohne Einheit. Pro Instanz werden höchstens 400 Variablen angelegt.
 
+**iBeacons:** Jeder Beacon aus der Telemetrie `IBEACON` bekommt je MAC-Adresse eigene Variablen. Sie entstehen mit der ersten Meldung des Beacons und fallen unter „Sensorvariablen automatisch anlegen“; `IBEACON` in „Sensoren ignorieren“ schaltet sie ab. Wann ein Beacon zuletzt gemeldet wurde, zeigt der Aktualisierungszeitpunkt seiner Variablen.
+
+Name | Ident | Typ | Beschreibung
+--- | --- | --- | ---
+iBeacon <Name> Status | `iBeacon_<MAC>_State` | Ja/Nein | Anwesend (`ON`) oder abwesend (`OFF`), wie vom Gerät gemeldet
+iBeacon <Name> RSSI | `iBeacon_<MAC>_RSSI` | Ganzzahl | Feldstärke in dBm
+iBeacon <Name> Meldungen pro Sekunde | `iBeacon_<MAC>_PerSec` | Ganzzahl | Wert `PERSEC` des Geräts
+
+Als Name dient der im Gerät vergebene Name, sonst die MAC-Adresse.
+
 ### 2.6 Systemvariablen
 Nur mit der Option "Systemvariablen".
 

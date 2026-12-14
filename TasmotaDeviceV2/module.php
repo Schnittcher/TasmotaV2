@@ -635,6 +635,7 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             str_starts_with($ident, 'Wifi')                                      => 50,
             str_starts_with($ident, 'Energy')                                    => 100,
             str_starts_with($ident, 'Sensor')                                    => 200,
+            str_starts_with($ident, 'iBeacon_')                                  => 210,
             default                                                              => 300
         };
     }
