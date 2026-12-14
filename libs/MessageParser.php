@@ -404,11 +404,46 @@ final class TasmotaV2MessageParser
                 if (in_array(strtolower($key), $this->excludeSensors, true)) {
                     continue;
                 }
-                $records = array_merge($records, $this->sensorTree([$key], $value, $unitSymbols));
+                // iBeacons melden sich nacheinander unter demselben Schlüssel, deshalb je MAC eigene Variablen
+                $records = array_merge($records, $key === 'IBEACON' ? $this->beacon($value) : $this->sensorTree([$key], $value, $unitSymbols));
             }
         }
         if ($this->catalog !== null) {
             $records = array_merge($records, $this->catalog->results($this->features, $data, $this->translate, $this->idNames));
+        }
+        return $records;
+    }
+
+    /**
+     * Ein iBeacon aus der Telemetrie "IBEACON". UID, MAJOR und MINOR stehen nur in manchen Telegrammen und
+     * werden nicht ausgewertet.
+     *
+     * @param array<mixed> $beacon
+     * @return array<int,array<string,mixed>>
+     */
+    private function beacon(array $beacon): array
+    {
+        $mac = $beacon['MAC'] ?? null;
+        if (!is_string($mac) || preg_match('/^[0-9A-Fa-f]{12}$/', $mac) !== 1) {
+            return [];
+        }
+        $mac = strtoupper($mac);
+        $name = $beacon['NAME'] ?? null;
+        $name = is_string($name) && $name !== '' ? $name : $mac;
+        $ident = 'iBeacon_' . $mac . '_';
+        $caption = fn (string $text): string => sprintf(($this->translate)($text), $name);
+
+        $records = [];
+        $state = isset($beacon['STATE']) && is_scalar($beacon['STATE']) ? $this->powerValue((string) $beacon['STATE']) : null;
+        if ($state !== null) {
+            $presentation = TasmotaV2Presentation::status(($this->translate)('Absent'), ($this->translate)('Present'));
+            $records[] = $this->record($ident . 'State', $caption('iBeacon %s state'), self::TYPE_BOOLEAN, $state, $presentation);
+        }
+        if (isset($beacon['RSSI']) && is_numeric($beacon['RSSI'])) {
+            $records[] = $this->record($ident . 'RSSI', $caption('iBeacon %s RSSI'), self::TYPE_INTEGER, (int) $beacon['RSSI'], TasmotaV2Presentation::number(0, 'dBm'));
+        }
+        if (isset($beacon['PERSEC']) && is_numeric($beacon['PERSEC'])) {
+            $records[] = $this->record($ident . 'PerSec', $caption('iBeacon %s messages per second'), self::TYPE_INTEGER, (int) $beacon['PERSEC'], TasmotaV2Presentation::number(0, ''));
         }
         return $records;
     }

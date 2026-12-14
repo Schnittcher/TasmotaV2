@@ -351,6 +351,16 @@ final class MessageParserTest extends TestCase
         $this->assertEmpty(array_filter($idents, static fn (string $ident): bool => str_starts_with($ident, 'Custom_')));
     }
 
+    public function testBeaconsGetVariablesPerMac(): void
+    {
+        $first = $this->values($this->parser()->parse('tele', 'SENSOR', '{"IBEACON":{"MAC":"DC0D307BBF07","NAME":"FeasyTom","UID":"AB","RSSI":-76,"STATE":"ON","PERSEC":0}}'));
+        $second = $this->values($this->parser()->parse('tele', 'SENSOR', '{"IBEACON":{"MAC":"7C2F80973F28","RSSI":-99,"STATE":"OFF","PERSEC":0}}'));
+
+        $this->assertSame(['iBeacon_DC0D307BBF07_State' => true, 'iBeacon_DC0D307BBF07_RSSI' => -76, 'iBeacon_DC0D307BBF07_PerSec' => 0], $first);
+        $this->assertSame(['iBeacon_7C2F80973F28_State' => false, 'iBeacon_7C2F80973F28_RSSI' => -99, 'iBeacon_7C2F80973F28_PerSec' => 0], $second);
+        $this->assertSame([], $this->values($this->parser([], false, true, ['ibeacon'])->parse('tele', 'SENSOR', '{"IBEACON":{"MAC":"7C2F80973F28","RSSI":-99}}')));
+    }
+
     private function customParser(array $rows): TasmotaV2MessageParser
     {
         $units = json_decode((string) file_get_contents(__DIR__ . '/../libs/data/sensor_units.json'), true);

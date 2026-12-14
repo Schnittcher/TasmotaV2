@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.12.2026 - Version 1.0.4
+
+### Fixes
+- iBeacons bekommen je MAC-Adresse eigene Variablen (Status, RSSI, Meldungen pro Sekunde). Bisher überschrieben sich alle Beacons gegenseitig. Die alten Variablen `IBEACON ...` werden nicht mehr aktualisiert und können gelöscht werden.
+
 ## 13.12.2026 - Version 1.0.3
 
 ### Neu
