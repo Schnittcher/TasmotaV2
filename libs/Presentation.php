@@ -25,6 +25,11 @@ final class TasmotaV2Presentation
         };
     }
 
+    public static function dateTime(): array
+    {
+        return ['PRESENTATION' => VARIABLE_PRESENTATION_DATE_TIME, 'DATE' => 1, 'MONTH_TEXT' => false, 'DAY_OF_THE_WEEK' => false, 'TIME' => 2];
+    }
+
     public static function toggle(): array
     {
         return ['PRESENTATION' => VARIABLE_PRESENTATION_SWITCH];

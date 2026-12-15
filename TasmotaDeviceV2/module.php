@@ -27,9 +27,15 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         $this->RegisterPropertyString('DiscoveryPrefix', 'tasmota/discovery');
         $this->RegisterPropertyBoolean('AutoSensors', true);
         $this->RegisterPropertyString('ExcludeSensors', '');
+        // iBeacons: neue Beacons anlegen, und nach wie vielen Minuten ohne Meldung ein Beacon als abwesend gilt (0 = aus)
+        $this->RegisterPropertyBoolean('IBeaconCreateNew', true);
+        $this->RegisterPropertyInteger('IBeaconTimeout', 0);
         $this->RegisterPropertyBoolean('SystemVariables', false);
         $this->RegisterPropertyBoolean('RetainCommands', false);
-        $this->RegisterPropertyString('ExtraFeatures', '');
+        // Funktionen des Funktionskatalogs, die sich von Hand zuschalten lassen, wenn das Gerät sie nicht selbst anzeigt
+        foreach ($this->catalog()->selectable() as $feature) {
+            $this->RegisterPropertyBoolean('Feature_' . $feature, false);
+        }
         // Eigene Schalter: Tasmota-Befehle ohne Relais, zum Beispiel aus einem Berry-Skript (Liste mit Key und Name)
         $this->RegisterPropertyString('CustomSwitches', '[]');
         // Namenslisten der Funktionen des Funktionskatalogs (Liste mit Id und Name)
@@ -48,6 +54,21 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         // Einmalige, verzögerte Startabfrage: Beim Start von IP-Symcon und beim Neuladen des Moduls ist der Parent
         // oft noch nicht aktiv, die Abfrage in ApplyChanges() ginge dann verloren
         $this->RegisterTimer('InitialState', 0, 'TASV2_RequestInitialState($_IPS[\'TARGET\']);');
+        $this->RegisterTimer('BeaconTimeout', 0, 'TASV2_CheckBeacons($_IPS[\'TARGET\']);');
+    }
+
+    /**
+     * Das frühere Textfeld "Zusätzliche Funktionen" wird zu einer Checkbox je Funktion.
+     */
+    public function Migrate(string $JSONData): string
+    {
+        parent::Migrate($JSONData);
+        $data = json_decode($JSONData, true);
+        if (!is_array($data) || !is_array($data['configuration'] ?? null) || !array_key_exists('ExtraFeatures', $data['configuration'])) {
+            return '';
+        }
+        $data['configuration'] = $this->catalog()->migrateExtraFeatures($data['configuration']);
+        return json_encode($data);
     }
 
     public function ApplyChanges(): void
@@ -69,6 +90,7 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             // Kein Topic: nichts empfangen
             $this->SetReceiveDataFilter('.*TasmotaV2NoTopicConfigured.*');
             $this->SetTimerInterval('InitialState', 0);
+            $this->SetTimerInterval('BeaconTimeout', 0);
             $this->SetStatus(104);
             return;
         }
@@ -77,6 +99,7 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         $this->ensureRecords([$this->onlineRecord()]);
         $this->ensureRecords($this->parser()->skeleton());
         $this->refreshNames();
+        $this->SetTimerInterval('BeaconTimeout', $this->ReadPropertyInteger('IBeaconTimeout') > 0 ? 60000 : 0);
         $this->SetStatus(102);
 
         if (IPS_GetKernelRunlevel() === KR_READY) {
@@ -107,6 +130,10 @@ class TasmotaDeviceV2 extends IPSModuleStrict
                 $hidden[$list['property']] = true;
             }
         }
+        // Die Einstellungen für iBeacons gibt es erst, wenn das Gerät iBeacons gemeldet hat
+        if (!in_array('ibeacon', $active, true)) {
+            $hidden['IBeaconSettings'] = true;
+        }
         foreach ($form['elements'] as $index => $element) {
             if (isset($hidden[$element['name'] ?? ''])) {
                 $form['elements'][$index]['visible'] = false;
@@ -117,12 +144,47 @@ class TasmotaDeviceV2 extends IPSModuleStrict
                     ? $this->Translate('Discovery: not received yet. "Request discovery" asks the device to send it.')
                     : sprintf($this->Translate('Discovery: received (%s, firmware %s)'), $model->moduleName() !== '' ? $model->moduleName() : '-', $model->firmware() !== '' ? $model->firmware() : '-');
             }
+            if (($element['name'] ?? '') === 'AdditionalFeatures') {
+                $form['elements'][$index]['items'] = [['type' => 'Label', 'caption' => 'Switch on functions that the device does not announce itself. Functions the device announces are always on.']];
+                $found = $this->foundFeatures();
+                foreach ($this->catalog()->selectable() as $feature) {
+                    $caption = $this->catalog()->caption($feature);
+                    // Gefundene Funktionen sind eingeschaltet und nicht abwählbar: eine Checkbox ohne Eigenschaft zeigt nur den Zustand
+                    $form['elements'][$index]['items'][] = in_array($feature, $found, true)
+                        ? ['type' => 'CheckBox', 'caption' => $caption, 'value' => true, 'enabled' => false]
+                        : ['type' => 'CheckBox', 'name' => 'Feature_' . $feature, 'caption' => $caption];
+                }
+            }
             if (($element['name'] ?? '') === 'DetectedFeatures') {
                 $captions = array_map(fn (string $id): string => $this->Translate($this->catalog()->caption($id)), $shown);
                 $form['elements'][$index]['caption'] = $this->Translate('Detected features') . ': ' . ($captions === [] ? $this->Translate('none') : implode(', ', $captions));
             }
         }
         return json_encode($form);
+    }
+
+    /**
+     * Setzt iBeacons auf abwesend, die länger als die eingestellte Zeit nicht gemeldet wurden. Läuft jede Minute.
+     */
+    public function CheckBeacons(): void
+    {
+        $timeout = $this->ReadPropertyInteger('IBeaconTimeout') * 60;
+        if ($timeout <= 0) {
+            return;
+        }
+        $known = json_decode($this->ReadAttributeString('Variables'), true);
+        foreach (array_keys(is_array($known) ? $known : []) as $ident) {
+            if (preg_match('/^(iBeacon_[0-9A-F]{12})_LastSeen$/', (string) $ident, $match) !== 1) {
+                continue;
+            }
+            $state = $match[1] . '_State';
+            if (@$this->GetIDForIdent($ident) === false || @$this->GetIDForIdent($state) === false) {
+                continue;
+            }
+            if ($this->GetValue($state) === true && time() - (int) $this->GetValue($ident) >= $timeout) {
+                $this->SetValue($state, false);
+            }
+        }
     }
 
     public function MessageSink(int $TimeStamp, int $SenderID, int $Message, array $Data): void
@@ -361,12 +423,22 @@ class TasmotaDeviceV2 extends IPSModuleStrict
      */
     private function activeFeatures(): array
     {
+        $extra = array_filter($this->catalog()->selectable(), fn (string $feature): bool => $this->ReadPropertyBoolean('Feature_' . $feature));
+        return $this->catalog()->normalize(array_merge($this->foundFeatures(), $extra));
+    }
+
+    /**
+     * Funktionen, die die Instanz selbst gefunden hat (GPIO-Belegung, Daten des Geräts, Discovery) und die für jedes Gerät gelten.
+     *
+     * @return array<int,string>
+     */
+    private function foundFeatures(): array
+    {
         $detected = json_decode($this->ReadAttributeString('Features'), true);
-        $extra = explode(',', $this->ReadPropertyString('ExtraFeatures'));
         $seen = json_decode($this->ReadAttributeString('SeenFeatures'), true);
         // Funktionen, die die Discovery über ein Kennzeichen ankündigt (zum Beispiel iFan), werden nicht gespeichert
         $announced = $this->catalog()->detectFromDiscovery($this->model());
-        return $this->catalog()->normalize(array_merge($this->catalog()->alwaysActive(), is_array($detected) ? $detected : [], is_array($seen) ? $seen : [], $announced, $extra));
+        return $this->catalog()->normalize(array_merge($this->catalog()->alwaysActive(), is_array($detected) ? $detected : [], is_array($seen) ? $seen : [], $announced));
     }
 
     /**
@@ -483,7 +555,8 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             $units,
             fn (string $text): string => $this->Translate($text),
             $this->ReadPropertyBoolean('SystemVariables'),
-            $this->ReadPropertyBoolean('AutoSensors'),
+            // Ob neue Sensorvariablen entstehen, entscheidet mayCreate(): vorhandene werden immer aktualisiert
+            true,
             array_values($exclude),
             $this->catalog(),
             $this->activeFeatures(),
@@ -532,9 +605,7 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             return;
         }
         $this->updateSeenFeatures($this->catalog()->detectFromData($sensors));
-        if ($this->ReadPropertyBoolean('AutoSensors')) {
-            $this->ensureRecords($this->parser()->parse('tele', 'SENSOR', json_encode($sensors)), false);
-        }
+        $this->ensureRecords($this->parser()->parse('tele', 'SENSOR', json_encode($sensors)), false);
     }
 
     private function handleDiscovery(string $payload): void
@@ -574,6 +645,9 @@ class TasmotaDeviceV2 extends IPSModuleStrict
             $exists = @$this->GetIDForIdent($ident) !== false;
 
             if (!$exists || ($known[$ident] ?? '') !== $signature) {
+                if (!$exists && !$this->mayCreate($ident)) {
+                    continue;
+                }
                 if (!$exists && count($known) >= self::MAX_VARIABLES) {
                     $this->SendDebug('Variablenlimit', $ident . ' wird nicht angelegt', 0);
                     continue;
@@ -598,6 +672,21 @@ class TasmotaDeviceV2 extends IPSModuleStrict
         if ($changed) {
             $this->WriteAttributeString('Variables', json_encode($known));
         }
+    }
+
+    /**
+     * Ob für einen noch fehlenden Ident eine Variable entstehen darf. Sensorwerte folgen "Neue Sensorvariablen automatisch
+     * anlegen", iBeacons zusätzlich "Neue iBeacons anlegen". Vorhandene Variablen werden immer aktualisiert.
+     */
+    private function mayCreate(string $ident): bool
+    {
+        if (str_starts_with($ident, 'iBeacon_')) {
+            return $this->ReadPropertyBoolean('AutoSensors') && $this->ReadPropertyBoolean('IBeaconCreateNew');
+        }
+        if (str_starts_with($ident, 'Sensor_')) {
+            return $this->ReadPropertyBoolean('AutoSensors');
+        }
+        return true;
     }
 
     private function coerce(int $type, mixed $value): mixed

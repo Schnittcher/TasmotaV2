@@ -513,6 +513,24 @@ final class FeatureCatalogTest extends TestCase
         $this->assertContains('FingerprintId', array_column($parser->skeleton(), 'ident'));
         $this->assertNotContains('FingerprintId', array_column($plain->skeleton(), 'ident'));
     }
+    public function testLegacyExtraFeaturesBecomeCheckboxes(): void
+    {
+        $migrated = $this->catalog()->migrateExtraFeatures(['Topic' => 'x', 'ExtraFeatures' => ' Fingerprint, ld2410 ,unknown,poweronstate']);
+
+        $this->assertSame(['Topic' => 'x', 'Feature_fingerprint' => true, 'Feature_ld2410' => true], $migrated);
+        $this->assertSame($migrated, $this->catalog()->migrateExtraFeatures($migrated), 'zweiter Lauf ändert nichts');
+        $this->assertSame(['Feature_ibeacon' => false], $this->catalog()->migrateExtraFeatures(['Feature_ibeacon' => false]), 'ohne altes Feld bleibt alles unverändert');
+        $this->assertSame([], $this->catalog()->migrateExtraFeatures(['ExtraFeatures' => '']), 'leeres Feld entfällt');
+    }
+
+    public function testSelectableFeaturesExcludeAlwaysActive(): void
+    {
+        $selectable = $this->catalog()->selectable();
+
+        $this->assertContains('fingerprint', $selectable);
+        $this->assertContains('ibeacon', $selectable);
+        $this->assertNotContains('poweronstate', $selectable);
+    }
 
     /**
      * @param array<int,string> $ids
@@ -527,6 +545,7 @@ final class FeatureCatalogTest extends TestCase
         }
         return $values;
     }
+
     private function catalog(): TasmotaV2FeatureCatalog
     {
         return TasmotaV2FeatureCatalog::fromFile(__DIR__ . '/../libs/data/features.json');

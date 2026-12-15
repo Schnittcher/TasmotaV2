@@ -48,7 +48,7 @@ Die Befehle und Ergebnisformate stammen aus der Tasmota-Doku zum jeweiligen Trei
 
 ## Öffentliche und persistente Verträge
 
-- Properties: `Topic`, `FullTopic`, `DiscoveryPrefix`, `AutoSensors`, `ExcludeSensors`, `SystemVariables`, `RetainCommands`, `ExtraFeatures`, `FingerprintNames` (Gerät); `DiscoveryPrefix`, `GroupTopic` (Konfigurator)
+- Properties: `Topic`, `FullTopic`, `DiscoveryPrefix`, `AutoSensors`, `ExcludeSensors`, `SystemVariables`, `RetainCommands`, `Feature_<Kennung>` (je Funktion des Katalogs, früher Textfeld `ExtraFeatures`), `FingerprintNames` (Gerät); `DiscoveryPrefix`, `GroupTopic` (Konfigurator)
 - Idents: siehe Modul-README, Abschnitt Variablen
 - Öffentliche Methoden: `TASV2_SendCommand`, `TASV2_SendCommandWait` (wartet auf die Antwort; Zuordnung in `libs/ResponseMatcher.php`), `TASV2_RequestState`, `TASV2_RequestInitialState` (Timer), `TASV2_RequestDiscovery`, `TASV2C_Search`
 - Attribute: `Model` (Discovery-JSON), `Variables` (Ident zu Signatur), `Features` (erkannte Funktionen aus dem Katalog)

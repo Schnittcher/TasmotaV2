@@ -228,6 +228,14 @@
             }
         ]
     },
+    "ibeacon": {
+        "caption": "iBeacons",
+        "detect": {
+            "data": [
+                "IBEACON"
+            ]
+        }
+    },
     "powerlimit": {
         "caption": "Power limits (energy monitoring)",
         "detect": {

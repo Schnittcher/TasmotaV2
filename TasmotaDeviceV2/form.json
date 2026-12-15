@@ -18,7 +18,26 @@
         {
             "type": "CheckBox",
             "name": "AutoSensors",
-            "caption": "Create sensor variables automatically"
+            "caption": "Create new sensor variables automatically"
+        },
+        {
+            "type": "ExpansionPanel",
+            "name": "IBeaconSettings",
+            "caption": "iBeacons",
+            "items": [
+                {
+                    "type": "CheckBox",
+                    "name": "IBeaconCreateNew",
+                    "caption": "Create new iBeacons"
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "IBeaconTimeout",
+                    "caption": "iBeacon absent after (minutes, 0 = off)",
+                    "minimum": 0,
+                    "maximum": 1440
+                }
+            ]
         },
         {
             "type": "ValidationTextBox",
@@ -75,9 +94,10 @@
             "caption": "Detected features"
         },
         {
-            "type": "ValidationTextBox",
-            "name": "ExtraFeatures",
-            "caption": "Additional features (comma separated, e.g. fingerprint)"
+            "type": "ExpansionPanel",
+            "name": "AdditionalFeatures",
+            "caption": "Additional features",
+            "items": []
         },
         {
             "type": "List",
