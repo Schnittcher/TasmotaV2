@@ -38,6 +38,7 @@ final class TasmotaV2MessageParser
      * @param array<string,mixed> $units          Inhalt von data/sensor_units.json
      * @param array<int,string>   $excludeSensors Sensornamen, die nicht angelegt werden
      * @param array<int,mixed>    $customSwitches Eigene Schalter (Zeilen mit Key und Name), zum Beispiel aus einem Berry-Skript
+     * @param ?Closure           $clock          Liefert die aktuelle Unixzeit (für Tests austauschbar)
      */
     public function __construct(
         private TasmotaV2DiscoveryModel $model,
@@ -49,7 +50,8 @@ final class TasmotaV2MessageParser
         private ?TasmotaV2FeatureCatalog $catalog = null,
         private array $features = [],
         private array $idNames = [],
-        array $customSwitches = []
+        array $customSwitches = [],
+        private ?Closure $clock = null
     ) {
         $this->translate = $translate ?? static fn (string $text): string => $text;
         $this->excludeSensors = array_map('strtolower', $excludeSensors);
@@ -415,8 +417,7 @@ final class TasmotaV2MessageParser
     }
 
     /**
-     * Ein iBeacon aus der Telemetrie "IBEACON". UID, MAJOR und MINOR stehen nur in manchen Telegrammen und
-     * werden nicht ausgewertet.
+     * Ein iBeacon aus der Telemetrie "IBEACON". UID, MAJOR, MINOR und PERSEC (meist 0) werden nicht ausgewertet.
      *
      * @param array<mixed> $beacon
      * @return array<int,array<string,mixed>>
@@ -442,8 +443,9 @@ final class TasmotaV2MessageParser
         if (isset($beacon['RSSI']) && is_numeric($beacon['RSSI'])) {
             $records[] = $this->record($ident . 'RSSI', $caption('iBeacon %s RSSI'), self::TYPE_INTEGER, (int) $beacon['RSSI'], TasmotaV2Presentation::number(0, 'dBm'));
         }
-        if (isset($beacon['PERSEC']) && is_numeric($beacon['PERSEC'])) {
-            $records[] = $this->record($ident . 'PerSec', $caption('iBeacon %s messages per second'), self::TYPE_INTEGER, (int) $beacon['PERSEC'], TasmotaV2Presentation::number(0, ''));
+        // Meldet das Gerät "OFF", ist das keine Sichtung des Beacons
+        if ($state !== false) {
+            $records[] = $this->record($ident . 'LastSeen', $caption('iBeacon %s last seen'), self::TYPE_INTEGER, $this->clock !== null ? (int) ($this->clock)() : time(), TasmotaV2Presentation::dateTime());
         }
         return $records;
     }

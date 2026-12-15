@@ -1,5 +1,17 @@
 # Changelog
 
+## 15.12.2026 - Version 1.0.5
+
+### Neu
+- iBeacons: Neue Variable „zuletzt gesehen“ (Zeitpunkt der letzten Meldung). Sie ersetzt „Meldungen pro Sekunde“, die fast immer 0 war. Die alten Variablen `iBeacon_<MAC>_PerSec` werden nicht mehr aktualisiert und können gelöscht werden.
+- iBeacons: Die Instanz bietet „iBeacon abwesend nach (Minuten)“ an. Meldet ein Beacon so lange nichts, wird er auf abwesend gesetzt. Die Einstellung erscheint erst, wenn das Gerät iBeacons gemeldet hat.
+- iBeacons: „Neue iBeacons anlegen“ lässt sich ausschalten, damit keine fremden Beacons mehr Variablen anlegen (erscheint ebenfalls erst, wenn das Gerät iBeacons gemeldet hat).
+- „Zusätzliche Funktionen“ sind jetzt ein aufklappbares Feld mit einer Checkbox je Funktion statt eines Textfelds. Eine bisherige Eingabe wird beim Update übernommen. Funktionen, die die Instanz selbst gefunden hat, sind eingeschaltet und lassen sich nicht abwählen.
+- Die Einstellungen für iBeacons stehen in einem aufklappbaren Feld „iBeacons“.
+
+### Fixes
+- „Sensorvariablen automatisch anlegen“ (jetzt „Neue Sensorvariablen automatisch anlegen“) schaltet nur noch das Anlegen neuer Variablen ab. Vorhandene Sensorvariablen werden weiter aktualisiert, bisher blieben sie stehen.
+
 ## 14.12.2026 - Version 1.0.4
 
 ### Fixes

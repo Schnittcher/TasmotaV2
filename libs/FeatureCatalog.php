@@ -42,6 +42,38 @@ final class TasmotaV2FeatureCatalog
         return array_keys($this->features);
     }
 
+    /**
+     * Funktionen, die sich von Hand zuschalten lassen (alle außer denen, die für jedes Gerät gelten).
+     *
+     * @return array<int,string>
+     */
+    public function selectable(): array
+    {
+        return array_values(array_diff($this->ids(), $this->alwaysActive()));
+    }
+
+    /**
+     * Überführt das frühere Textfeld "ExtraFeatures" (kommagetrennte Kennungen) in die Einstellungen "Feature_<Kennung>".
+     * Bereits gesetzte Einstellungen bleiben erhalten, unbekannte Kennungen entfallen. Ein zweiter Lauf ändert nichts mehr.
+     *
+     * @param array<string,mixed> $configuration gespeicherte Konfiguration der Instanz
+     * @return array<string,mixed>
+     */
+    public function migrateExtraFeatures(array $configuration): array
+    {
+        if (!array_key_exists('ExtraFeatures', $configuration)) {
+            return $configuration;
+        }
+        $legacy = is_string($configuration['ExtraFeatures']) ? explode(',', $configuration['ExtraFeatures']) : [];
+        foreach ($this->normalize($legacy) as $id) {
+            if (in_array($id, $this->selectable(), true)) {
+                $configuration['Feature_' . $id] = true;
+            }
+        }
+        unset($configuration['ExtraFeatures']);
+        return $configuration;
+    }
+
     public function caption(string $id): string
     {
         return (string) ($this->features[$id]['caption'] ?? $id);

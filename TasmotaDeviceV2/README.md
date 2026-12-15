@@ -27,13 +27,13 @@ Feld | Beschreibung
 Topic | Topic des Geräts (Tasmota-Befehl `Topic`). Pflichtfeld.
 Full-Topic | Full-Topic-Muster des Geräts, Standard `%prefix%/%topic%/`. Der Konfigurator übernimmt es vom Gerät.
 Discovery-Präfix | Präfix der Discovery-Nachrichten, Standard `tasmota/discovery`.
-Sensorvariablen automatisch anlegen | Legt für jeden Wert in der Telemetrie (`SENSOR`) eine Variable an. Standard: an.
+Neue Sensorvariablen automatisch anlegen | Legt für jeden Wert in der Telemetrie (`SENSOR`) eine Variable an. Ausgeschaltet entstehen keine neuen Sensorvariablen mehr, vorhandene werden weiter aktualisiert. Standard: an.
 Sensoren ignorieren | Kommagetrennte Sensornamen, die keine Variablen bekommen, zum Beispiel `ANALOG`.
 Systemvariablen | Zusätzlich Laufzeit, freier Speicher, WLAN-Details und Version. Standard: aus.
 Befehle mit Retain-Flag senden | Setzt beim Senden das Retain-Flag. Achtung: Ein retained Schaltbefehl am Broker überschreibt `PowerOnState` des Geräts. Standard: aus.
 Eigene Schalter | Liste mit Befehl und Name für Schalter ohne Relais, zum Beispiel einen GPIO, den ein Berry-Skript schaltet. Siehe [2.8](#28-eigene-schalter-zum-beispiel-per-berry). Standard: leer.
 Fingerabdruck-Namen | Liste mit ID (1 bis 128) und Name. Die Variable `FingerprintName` zeigt den Namen des zuletzt erkannten Fingers, bei unbenannten IDs "Unbekannt (ID n)". Namen lassen sich jederzeit ergänzen, die Variable folgt nach dem Speichern. Die Liste erscheint nur, wenn die Instanz den Fingerabdrucksensor erkannt hat oder er unter "Zusätzliche Funktionen" steht. Die Zeile "Discovery" zeigt, ob die Discovery-Nachricht des Geräts angekommen ist (mit Modell und Firmware), und die Zeile "Erkannte Funktionen", was die Instanz am Gerät gefunden hat.
-Zusätzliche Funktionen | Kommagetrennte Kennungen aus dem Funktionskatalog (zum Beispiel `fingerprint`), die zusätzlich zu den erkannten angelegt werden. Nur nötig, wenn die Erkennung über die GPIO-Belegung nicht greift.
+Zusätzliche Funktionen | Aufklappbares Feld mit einer Checkbox je Funktion des Funktionskatalogs (zum Beispiel Fingerabdrucksensor), die zusätzlich zu den erkannten eingeschaltet wird. Nur nötig, wenn die Erkennung über die GPIO-Belegung nicht greift. Funktionen, die die Instanz selbst gefunden hat, sind eingeschaltet und lassen sich nicht abwählen. Ein früheres Textfeld wird beim Update in die Checkboxen übernommen.
 
 ## 2. Variablen
 Variablen entstehen, sobald das Gerät sie ankündigt oder ein Telegramm sie enthält. Die Idents bleiben bei einer Umbenennung gleich.
@@ -96,13 +96,16 @@ Variable | Ident | Typ | Beschreibung
 Energiewerte | `Energy_<Wert>` | Kommazahl | Leistung, Strom, Spannung, Zähler und weitere Werte aus `ENERGY`. Mehrphasige Geräte liefern `Energy_<Wert>_1`, `_2` und so weiter.
 Sensorwerte | `Sensor_<Sensor>_<Wert>` (die Variablen entstehen schon aus der Discovery-Nachricht `sensors`, ihre Werte erst aus der Telemetrie) | Kommazahl, Text | Jeder Wert aus der Telemetrie, zum Beispiel `Sensor_BME280_Temperature`. Einheit und Nachkommastellen kommen aus einer Tabelle, unbekannte Werte erscheinen ohne Einheit. Pro Instanz werden höchstens 400 Variablen angelegt.
 
-**iBeacons:** Jeder Beacon aus der Telemetrie `IBEACON` bekommt je MAC-Adresse eigene Variablen. Sie entstehen mit der ersten Meldung des Beacons und fallen unter „Sensorvariablen automatisch anlegen“; `IBEACON` in „Sensoren ignorieren“ schaltet sie ab. Wann ein Beacon zuletzt gemeldet wurde, zeigt der Aktualisierungszeitpunkt seiner Variablen.
+**iBeacons:** Jeder Beacon aus der Telemetrie `IBEACON` bekommt je MAC-Adresse eigene Variablen. Sie entstehen mit der ersten Meldung des Beacons. `IBEACON` in „Sensoren ignorieren“ schaltet die Auswertung ganz ab. Sobald das Gerät den ersten Beacon gemeldet hat, erscheinen in der Instanz zwei weitere Einstellungen:
+
+* **Neue iBeacons anlegen:** Ausgeschaltet aktualisiert die Instanz nur noch Beacons, die schon Variablen haben, und legt keine neuen an. Praktisch, wenn ein Gerät (zum Beispiel nach einem Firmware-Update) viele fremde Beacons aufschnappt: erst alle eigenen einlesen lassen, dann ausschalten. Voraussetzung ist außerdem „Neue Sensorvariablen automatisch anlegen“.
+* **iBeacon abwesend nach (Minuten):** Meldet ein Beacon so lange nichts, setzt die Instanz seinen Status auf abwesend. Das fängt Aussetzer ab, in denen das Gerät kein `OFF` sendet. 0 schaltet die Prüfung aus. Sendet der Beacon wieder, ist er sofort wieder anwesend.
 
 Name | Ident | Typ | Beschreibung
 --- | --- | --- | ---
 iBeacon <Name> Status | `iBeacon_<MAC>_State` | Ja/Nein | Anwesend (`ON`) oder abwesend (`OFF`), wie vom Gerät gemeldet
 iBeacon <Name> RSSI | `iBeacon_<MAC>_RSSI` | Ganzzahl | Feldstärke in dBm
-iBeacon <Name> Meldungen pro Sekunde | `iBeacon_<MAC>_PerSec` | Ganzzahl | Wert `PERSEC` des Geräts
+iBeacon <Name> zuletzt gesehen | `iBeacon_<MAC>_LastSeen` | Ganzzahl (Datum/Uhrzeit) | Zeitpunkt der letzten Meldung, bei der das Gerät den Beacon als anwesend meldete
 
 Als Name dient der im Gerät vergebene Name, sonst die MAC-Adresse.
 
