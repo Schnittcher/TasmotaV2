@@ -513,6 +513,13 @@ final class FeatureCatalogTest extends TestCase
         $this->assertContains('FingerprintId', array_column($parser->skeleton(), 'ident'));
         $this->assertNotContains('FingerprintId', array_column($plain->skeleton(), 'ident'));
     }
+    public function testFeaturesAreDetectedInStatusResponse(): void
+    {
+        $data = ['StatusSNS' => ['PCF8574-1' => ['D0' => 1], 'ENERGY' => ['Power' => 1]]];
+
+        $this->assertEqualsCanonicalizing(['pcf8574', 'powerlimit'], $this->catalog()->detectFromData($data));
+    }
+
     public function testLegacyExtraFeaturesBecomeCheckboxes(): void
     {
         $migrated = $this->catalog()->migrateExtraFeatures(['Topic' => 'x', 'ExtraFeatures' => ' Fingerprint, ld2410 ,unknown,poweronstate']);

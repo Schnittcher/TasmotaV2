@@ -240,8 +240,7 @@
         "caption": "Power limits (energy monitoring)",
         "detect": {
             "data": [
-                "ENERGY",
-                "StatusSNS.ENERGY"
+                "ENERGY"
             ]
         },
         "init": [

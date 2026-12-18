@@ -1,5 +1,10 @@
 # Changelog
 
+## 18.12.2026 - Version 1.0.6
+
+### Fixes
+- Spezialhardware (zum Beispiel Port-Erweiterungen PCF8574 und MCP230xx, PWM-Treiber PCA9685, Radar LD2410) wird jetzt auch in der Antwort auf die Statusabfrage erkannt. Bisher konnten dabei zusätzliche Sensorvariablen (zum Beispiel „PCF8574-1 D0“) entstehen, die sich danach nicht mehr aktualisierten. Diese alten Variablen können gelöscht werden.
+
 ## 15.12.2026 - Version 1.0.5
 
 ### Neu

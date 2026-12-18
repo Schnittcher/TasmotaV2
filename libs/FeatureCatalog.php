@@ -149,9 +149,13 @@ final class TasmotaV2FeatureCatalog
     public function detectFromData(array $data): array
     {
         $detected = [];
+        // In der Antwort auf die Statusabfrage (STATUS10) stehen die Sensordaten unter "StatusSNS". Ohne diese
+        // Prüfung legt die allgemeine Sensorerkennung dort eigene Variablen an, bevor die Funktion erkannt ist.
+        $status = is_array($data['StatusSNS'] ?? null) ? $data['StatusSNS'] : [];
         foreach ($this->features as $id => $feature) {
             foreach (($feature['detect']['data'] ?? []) as $path) {
-                if ($this->expand($data, explode('.', (string) $path)) !== []) {
+                $segments = explode('.', (string) $path);
+                if ($this->expand($data, $segments) !== [] || $this->expand($status, $segments) !== []) {
                     $detected[] = (string) $id;
                     break;
                 }
