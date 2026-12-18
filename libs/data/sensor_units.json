@@ -91,10 +91,15 @@
             "unit": "m",
             "digits": 0
         },
+        "Battery": {
+            "caption": "Battery",
+            "unit": "%",
+            "digits": 0
+        },
         "Voltage": {
             "caption": "Voltage",
             "unit": "V",
-            "digits": 1
+            "digits": 3
         },
         "Current": {
             "caption": "Current",
