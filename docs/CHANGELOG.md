@@ -1,5 +1,10 @@
 # Changelog
 
+## 18.12.2026 - Version 1.0.7
+
+### Fixes
+- Sensorwert „Battery“ wird in Prozent ohne Nachkommastellen angezeigt, „Voltage“ von Sensoren mit drei statt einer Nachkommastelle.
+
 ## 18.12.2026 - Version 1.0.6
 
 ### Fixes
